@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Work-Related Burnout Questionnaire</title>
+<style>
+  :root{--ink:#1d2433;--muted:#5b6478;--line:#d8dde8;--accent:#1f4e79;--accent-soft:#eaf1f8;--bg:#f7f8fb}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+    font-size:18px;line-height:1.6;-webkit-text-size-adjust:100%}
+  main{max-width:640px;margin:0 auto;padding:24px 18px 48px;min-height:100vh}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px 20px}
+  h1{font-size:1.5rem;line-height:1.3;margin:0 0 12px}
+  h2{font-size:1.25rem;line-height:1.4;margin:0 0 20px}
+  p{margin:0 0 14px}
+  .muted{color:var(--muted);font-size:.92rem}
+  .source{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+  .btn{display:block;width:100%;font:inherit;font-weight:600;border-radius:10px;padding:14px 16px;cursor:pointer;
+    border:2px solid var(--accent);background:var(--accent);color:#fff;margin-top:12px;text-align:center}
+  .btn.secondary{background:#fff;color:var(--accent)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .options{display:flex;flex-direction:column;gap:10px}
+  .opt{font:inherit;text-align:left;padding:14px 16px;border:2px solid var(--line);border-radius:10px;background:#fff;
+    color:var(--ink);cursor:pointer;min-height:52px}
+  .opt:hover{border-color:var(--accent)}
+  .opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:8px}
+  .bar{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .step{font-size:.9rem;color:var(--muted);margin-bottom:16px}
+  .nav{display:flex;gap:10px;margin-top:18px}
+  .nav .btn{margin-top:0}
+  .error{color:#a3122b;font-weight:600;margin-top:14px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- Page 1: instructions and consent -->
+  <section id="intro" class="card">
+    <h1>Work-Related Burnout Questionnaire</h1>
+    <p>This short questionnaire asks how you feel about your work. There are 7 questions, and it takes about 2 minutes.</p>
+    <p>For each question, tap the answer that best describes you. There are no right or wrong answers.</p>
+    <p><strong>Your answers are anonymous.</strong> We do not ask for your name, student ID, email address or phone number. We only record your answers, the time, and an anonymous ID created automatically by the system.</p>
+    <p>The answers are used only for a class exercise (NSYSU, Human Resource Management, Group 2). Taking part is voluntary, and you can stop at any time by closing this page.</p>
+    <button class="btn" id="agree" type="button">I agree &mdash; start the questionnaire</button>
+    <button class="btn secondary" id="decline" type="button">I do not agree</button>
+    <p class="source muted">Items: Work-Related Burnout scale of the Copenhagen Burnout Inventory. Kristensen, T. S., Borritz, M., Villadsen, E., &amp; Christensen, K. B. (2005). The Copenhagen Burnout Inventory: A new tool for the assessment of burnout. <em>Work &amp; Stress, 19</em>(3), 192&ndash;207.</p>
+  </section>
+
+  <!-- Shown if the person does not agree -->
+  <section id="declined" class="card" hidden>
+    <h2>Thank you for your time.</h2>
+    <p>You chose not to take part. No answers have been recorded. You can close this page.</p>
+    <button class="btn secondary" id="back-to-intro" type="button">Back to the first page</button>
+  </section>
+
+  <!-- Page 2: items, one per screen -->
+  <section id="quiz" class="card" hidden>
+    <div class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+    <div class="step" id="step"></div>
+    <h2 id="question"></h2>
+    <div class="options" id="options" role="group" aria-labelledby="question"></div>
+    <div class="nav">
+      <button class="btn secondary" id="prev" type="button">Back</button>
+      <button class="btn" id="next" type="button" disabled>Next</button>
+    </div>
+    <p class="error" id="error" role="alert" hidden></p>
+  </section>
+
+  <!-- Page 3: end page -->
+  <section id="done" class="card" hidden>
+    <h2>Thank you!</h2>
+    <p>Your answers have been recorded. You can now close this page.</p>
+  </section>
+
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // Google Apps Script web app URL (filled in after deployment).
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbxHfhL2a1apmumzwX-ckGxsjxQSUClPrC8b5VqEdxNAJBLArKK1Ucoaz_ONDKWrCZQzhg/exec';
+
+  var INTENSITY = ['To a very high degree', 'To a high degree', 'Somewhat', 'To a low degree', 'To a very low degree'];
+  var FREQUENCY = ['Always', 'Often', 'Sometimes', 'Seldom', 'Never/almost never'];
+
+  // Item text kept exactly as in the original scale.
+  var ITEMS = [
+    { text: 'Is your work emotionally exhausting?', options: INTENSITY },
+    { text: 'Do you feel burnt out because of your work?', options: INTENSITY },
+    { text: 'Does your work frustrate you?', options: INTENSITY },
+    { text: 'Do you feel worn out at the end of the working day?', options: FREQUENCY },
+    { text: 'Are you exhausted in the morning at the thought of another day at work?', options: FREQUENCY },
+    { text: 'Do you feel that every working hour is tiring for you?', options: FREQUENCY },
+    { text: 'Do you have enough energy for family and friends during leisure time?', options: FREQUENCY }
+  ];
+
+  // Raw code sent for each option, in display order: first option = 5, last option = 1.
+  var CODES = [5, 4, 3, 2, 1];
+
+  var answers = new Array(ITEMS.length);
+  var current = 0;
+  var sending = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  function showOnly(id) {
+    ['intro', 'declined', 'quiz', 'done'].forEach(function (s) { $(s).hidden = (s !== id); });
+    window.scrollTo(0, 0);
+  }
+
+  function render() {
+    var item = ITEMS[current];
+    $('step').textContent = 'Question ' + (current + 1) + ' of ' + ITEMS.length;
+    $('bar').style.width = ((current) / ITEMS.length * 100) + '%';
+    $('question').textContent = item.text;
+    $('error').hidden = true;
+
+    var box = $('options');
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+    item.options.forEach(function (label, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', answers[current] === CODES[i] ? 'true' : 'false');
+      b.addEventListener('click', function () { choose(CODES[i]); });
+      box.appendChild(b);
+    });
+
+    $('prev').disabled = sending;
+    $('next').disabled = (answers[current] === undefined) || sending;
+    $('next').textContent = (current === ITEMS.length - 1) ? 'Submit' : 'Next';
+  }
+
+  function choose(code) {
+    if (sending) { return; }
+    answers[current] = code;
+    if (current < ITEMS.length - 1) {
+      current += 1;
+      render();
+    } else {
+      render();
+    }
+  }
+
+  function submit() {
+    if (sending) { return; }
+    for (var i = 0; i < answers.length; i++) {
+      if (answers[i] === undefined) { current = i; render(); return; }
+    }
+    sending = true;
+    $('next').textContent = 'Sending...';
+    $('next').disabled = true;
+    $('prev').disabled = true;
+
+    fetch(ENDPOINT, {
+      method: 'POST',
+      // text/plain keeps this a simple request that Apps Script accepts.
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ answers: answers.slice() }),
+      redirect: 'follow',
+      credentials: 'omit'
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res && res.ok === true) {
+          $('bar').style.width = '100%';
+          showOnly('done');
+        } else {
+          fail();
+        }
+      })
+      .catch(fail);
+  }
+
+  function fail() {
+    sending = false;
+    render();
+    var e = $('error');
+    e.textContent = 'Sorry, your answers could not be sent. Please check your internet connection and tap Submit again.';
+    e.hidden = false;
+  }
+
+  $('agree').addEventListener('click', function () { current = 0; showOnly('quiz'); render(); });
+  $('decline').addEventListener('click', function () { showOnly('declined'); });
+  $('back-to-intro').addEventListener('click', function () { showOnly('intro'); });
+  $('prev').addEventListener('click', function () {
+    if (sending) { return; }
+    if (current === 0) { showOnly('intro'); } else { current -= 1; render(); }
+  });
+  $('next').addEventListener('click', function () {
+    if (answers[current] === undefined || sending) { return; }
+    if (current === ITEMS.length - 1) { submit(); } else { current += 1; render(); }
+  });
+})();
+</script>
+</body>
+</html>
